@@ -1,0 +1,8 @@
+[project]
+name = "fhir-to-omop"
+version = "0.1.0-alpha"
+description = "ALPHA/EXPERIMENTAL — NOT PRODUCTION READY. Reference FHIR R4 to OMOP CDM v5.4 ETL pipeline for learning and prototyping only."
+requires-python = ">=3.11"
+dependencies = [
+    "snowflake-connector-python>=3.6.0",
+]

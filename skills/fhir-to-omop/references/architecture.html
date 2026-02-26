@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FHIR to OMOP CDM v5.4 — Architecture</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #232733;
+    --border: #2e3345;
+    --text: #e2e4ea;
+    --text-dim: #8b90a0;
+    --blue: #4a9eed;
+    --blue-glow: rgba(74,158,237,0.15);
+    --purple: #8b5cf6;
+    --purple-glow: rgba(139,92,246,0.12);
+    --green: #22c55e;
+    --green-glow: rgba(34,197,94,0.12);
+    --amber: #f59e0b;
+    --amber-glow: rgba(245,158,11,0.10);
+    --red: #ef4444;
+    --red-glow: rgba(239,68,68,0.10);
+    --cyan: #06b6d4;
+    --teal: #14b8a6;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'Inter','SF Pro Display',-apple-system,sans-serif; min-height:100vh; padding:40px 20px; }
+  .container { max-width:1100px; margin:0 auto; }
+
+  h1 { font-size:2rem; font-weight:700; text-align:center; margin-bottom:4px; background:linear-gradient(135deg,var(--blue),var(--purple)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  .subtitle { text-align:center; color:var(--text-dim); font-size:0.95rem; margin-bottom:40px; letter-spacing:0.3px; }
+
+  .tier { position:relative; margin-bottom:24px; border-radius:16px; padding:24px; border:1px solid var(--border); }
+  .tier-label { position:absolute; top:-12px; left:24px; font-size:0.7rem; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; padding:3px 12px; border-radius:20px; }
+
+  .tier-1 { background:linear-gradient(180deg,var(--blue-glow),transparent); border-color:rgba(74,158,237,0.25); }
+  .tier-1 .tier-label { background:var(--blue); color:#fff; }
+  .tier-2 { background:linear-gradient(180deg,var(--purple-glow),transparent); border-color:rgba(139,92,246,0.25); }
+  .tier-2 .tier-label { background:var(--purple); color:#fff; }
+  .tier-3 { background:linear-gradient(180deg,var(--green-glow),transparent); border-color:rgba(34,197,94,0.25); }
+  .tier-3 .tier-label { background:var(--green); color:#fff; }
+  .tier-4 { background:linear-gradient(180deg,var(--red-glow),transparent); border-color:rgba(239,68,68,0.25); }
+  .tier-4 .tier-label { background:var(--red); color:#fff; }
+
+  .tier-title { font-size:1.05rem; font-weight:600; margin-bottom:16px; padding-top:4px; }
+
+  .flow-row { display:flex; align-items:center; gap:12px; flex-wrap:wrap; justify-content:center; }
+
+  .node { background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:12px 16px; text-align:center; min-width:120px; position:relative; transition:all 0.3s; }
+  .node:hover { transform:translateY(-2px); box-shadow:0 8px 24px rgba(0,0,0,0.3); }
+  .node-name { font-size:0.82rem; font-weight:600; margin-bottom:2px; }
+  .node-desc { font-size:0.7rem; color:var(--text-dim); line-height:1.3; }
+  .node-icon { font-size:1.4rem; margin-bottom:4px; }
+
+  .node-src { border-color:rgba(245,158,11,0.4); }
+  .node-src .node-name { color:var(--amber); }
+  .node-stage { border-color:rgba(74,158,237,0.4); }
+  .node-stage .node-name { color:var(--blue); }
+  .node-view { border-color:rgba(139,92,246,0.4); background:linear-gradient(135deg,var(--surface2),rgba(139,92,246,0.08)); }
+  .node-view .node-name { color:var(--purple); }
+  .node-omop { border-color:rgba(34,197,94,0.4); background:linear-gradient(135deg,var(--surface2),rgba(34,197,94,0.06)); }
+  .node-omop .node-name { color:var(--green); }
+  .node-vocab { border-color:rgba(245,158,11,0.4); background:linear-gradient(135deg,var(--surface2),rgba(245,158,11,0.06)); }
+  .node-vocab .node-name { color:var(--amber); }
+  .node-dq { border-color:rgba(239,68,68,0.3); }
+  .node-dq .node-name { color:var(--red); }
+  .node-direct { border-color:rgba(34,197,94,0.5); }
+  .node-direct .node-name { color:var(--green); }
+
+  .arrow { color:var(--text-dim); font-size:1.2rem; flex-shrink:0; display:flex; align-items:center; }
+  .arrow-label { font-size:0.65rem; color:var(--text-dim); display:block; text-align:center; line-height:1.2; }
+
+  .arrow-down { display:flex; flex-direction:column; align-items:center; padding:8px 0; }
+  .arrow-down .arrow-char { font-size:1.4rem; color:var(--text-dim); }
+  .arrow-down .arrow-label { margin-top:0; }
+
+  .split-section { display:flex; gap:20px; margin-top:16px; align-items:flex-start; }
+  .split-left { flex:0 0 260px; }
+  .split-right { flex:1; }
+
+  .direct-routes { display:flex; flex-direction:column; gap:8px; }
+  .direct-route { display:flex; align-items:center; gap:10px; }
+  .direct-route .route-from { font-size:0.75rem; color:var(--cyan); font-weight:600; min-width:80px; text-align:right; }
+  .direct-route .route-arrow { color:var(--text-dim); font-size:0.9rem; }
+  .direct-route .route-to { font-size:0.75rem; color:var(--green); font-weight:600; }
+
+  .two-hop { background:var(--surface); border:1px solid rgba(139,92,246,0.3); border-radius:12px; padding:16px; margin-top:12px; }
+  .two-hop-title { font-size:0.78rem; font-weight:600; color:var(--purple); margin-bottom:10px; }
+  .hop-flow { display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:center; }
+  .hop-step { background:rgba(139,92,246,0.1); border:1px solid rgba(139,92,246,0.25); border-radius:8px; padding:6px 10px; font-size:0.7rem; color:var(--text); text-align:center; }
+  .hop-arrow { color:var(--purple); font-size:1rem; }
+
+  .domain-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin-top:12px; }
+  .domain-card { background:var(--surface); border:1px solid rgba(34,197,94,0.3); border-radius:10px; padding:10px 12px; text-align:center; transition:all 0.2s; }
+  .domain-card:hover { border-color:var(--green); box-shadow:0 0 16px var(--green-glow); transform:translateY(-1px); }
+  .domain-label { font-size:0.65rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:3px; }
+  .domain-table { font-size:0.78rem; font-weight:600; color:var(--green); }
+  .domain-filter { font-size:0.6rem; color:var(--teal); margin-top:3px; font-family:'SF Mono',monospace; }
+
+  .dq-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:8px; }
+  .dq-card { background:var(--surface); border:1px solid rgba(239,68,68,0.25); border-radius:10px; padding:10px 12px; text-align:center; }
+  .dq-card .node-name { font-size:0.75rem; color:var(--red); }
+  .dq-card .node-desc { font-size:0.65rem; }
+
+  .ext-banner { margin-top:24px; background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(139,92,246,0.08)); border:1px solid rgba(6,182,212,0.3); border-radius:12px; padding:16px 20px; display:flex; align-items:flex-start; gap:12px; }
+  .ext-icon { font-size:1.6rem; flex-shrink:0; }
+  .ext-title { font-size:0.85rem; font-weight:600; color:var(--cyan); margin-bottom:4px; }
+  .ext-text { font-size:0.75rem; color:var(--text-dim); line-height:1.5; }
+  .ext-text code { background:rgba(6,182,212,0.15); color:var(--cyan); padding:1px 5px; border-radius:4px; font-size:0.7rem; }
+
+  .legend { margin-top:28px; display:flex; gap:20px; justify-content:center; flex-wrap:wrap; }
+  .legend-item { display:flex; align-items:center; gap:6px; font-size:0.72rem; color:var(--text-dim); }
+  .legend-dot { width:10px; height:10px; border-radius:50%; }
+  .legend-dot.blue { background:var(--blue); }
+  .legend-dot.purple { background:var(--purple); }
+  .legend-dot.green { background:var(--green); }
+  .legend-dot.amber { background:var(--amber); }
+  .legend-dot.red { background:var(--red); }
+
+  .vocab-sidebar { position:relative; }
+  .vocab-connector { position:absolute; left:-20px; top:50%; width:20px; height:1px; border-top:1px dashed var(--amber); }
+
+  @media(max-width:768px) {
+    .split-section { flex-direction:column; }
+    .split-left { flex:1; }
+    .domain-grid { grid-template-columns:repeat(3,1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1>FHIR to OMOP CDM v5.4</h1>
+  <p class="subtitle">Universal Vocabulary-Driven Domain Routing Architecture</p>
+
+  <!-- TIER 1 -->
+  <div class="tier tier-1">
+    <span class="tier-label">Tier 1</span>
+    <div class="tier-title">Universal Entry-Level Ingestion</div>
+    <div class="flow-row">
+      <div class="node node-src">
+        <div class="node-icon">📦</div>
+        <div class="node-name">FHIR R4 Bundles</div>
+        <div class="node-desc">JSON files<br>Any resource type</div>
+      </div>
+      <div class="arrow">
+        <div>
+          <div style="font-size:1.4rem">→</div>
+          <div class="arrow-label">PUT</div>
+        </div>
+      </div>
+      <div class="node node-stage">
+        <div class="node-icon">☁️</div>
+        <div class="node-name">@fhir_stage</div>
+        <div class="node-desc">Snowflake<br>Internal Stage</div>
+      </div>
+      <div class="arrow">
+        <div>
+          <div style="font-size:1.4rem">→</div>
+          <div class="arrow-label">COPY INTO +<br>LATERAL FLATTEN<br>($1:entry)</div>
+        </div>
+      </div>
+      <div class="node node-stage" style="min-width:180px;">
+        <div class="node-icon">🗄️</div>
+        <div class="node-name">PIPELINE.fhir_raw</div>
+        <div class="node-desc">One row per resource<br>VARIANT &lt; 128 MB limit</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ARROW DOWN -->
+  <div class="arrow-down">
+    <div class="arrow-char">▼</div>
+  </div>
+
+  <!-- TIER 2 -->
+  <div class="tier tier-2">
+    <span class="tier-label">Tier 2</span>
+    <div class="tier-title">Code Resolution &amp; Vocabulary-Driven Domain Routing</div>
+
+    <div class="split-section">
+      <div class="split-left">
+        <div style="font-size:0.78rem;font-weight:600;color:var(--text);margin-bottom:10px;">Direct Routes (no vocabulary needed)</div>
+        <div class="direct-routes">
+          <div class="direct-route">
+            <span class="route-from">Patient</span>
+            <span class="route-arrow">→</span>
+            <div class="node node-direct" style="min-width:auto;padding:6px 12px;">
+              <div class="node-name" style="font-size:0.75rem;margin:0;">PERSON</div>
+            </div>
+          </div>
+          <div class="direct-route">
+            <span class="route-from">Encounter</span>
+            <span class="route-arrow">→</span>
+            <div class="node node-direct" style="min-width:auto;padding:6px 12px;">
+              <div class="node-name" style="font-size:0.75rem;margin:0;">VISIT_OCCURRENCE</div>
+            </div>
+          </div>
+          <div class="direct-route">
+            <span class="route-from">Patient.deceased</span>
+            <span class="route-arrow">→</span>
+            <div class="node node-direct" style="min-width:auto;padding:6px 12px;">
+              <div class="node-name" style="font-size:0.75rem;margin:0;">DEATH</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:16px;">
+          <div class="node node-vocab" style="min-width:auto;">
+            <div class="node-name">VOCABULARY Schema</div>
+            <div class="node-desc">concept · concept_relationship<br>fhir_code_system_map<br>fhir_resource_default_domain</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="split-right">
+        <div class="node node-view" style="width:100%;">
+          <div class="node-name" style="font-size:0.9rem;">PIPELINE.fhir_coded_resources</div>
+          <div class="node-desc">VIEW — All resources except Patient &amp; Encounter</div>
+        </div>
+
+        <div class="two-hop">
+          <div class="two-hop-title">Two-Hop Standard Concept Mapping</div>
+          <div class="hop-flow">
+            <div class="hop-step">source_code<br><span style="color:var(--text-dim);font-size:0.6rem;">from FHIR coding</span></div>
+            <div class="hop-arrow">→</div>
+            <div class="hop-step">concept<br><span style="color:var(--text-dim);font-size:0.6rem;">source_concept_id</span></div>
+            <div class="hop-arrow">→</div>
+            <div class="hop-step" style="border-color:rgba(245,158,11,0.4);">concept_relationship<br><span style="color:var(--amber);font-size:0.6rem;">Maps to</span></div>
+            <div class="hop-arrow">→</div>
+            <div class="hop-step" style="border-color:rgba(34,197,94,0.4);">standard_concept<br><span style="color:var(--green);font-size:0.6rem;">standard_concept = 'S'</span></div>
+            <div class="hop-arrow">→</div>
+            <div class="hop-step" style="border-color:rgba(6,182,212,0.5);background:rgba(6,182,212,0.1);">domain_id<br><span style="color:var(--cyan);font-size:0.6rem;">routes to target table</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ARROW DOWN -->
+  <div class="arrow-down">
+    <div class="arrow-char">▼</div>
+    <div class="arrow-label" style="color:var(--cyan);font-weight:600;">WHERE omop_domain = ?</div>
+  </div>
+
+  <!-- TIER 3 -->
+  <div class="tier tier-3">
+    <span class="tier-label">Tier 3</span>
+    <div class="tier-title">OMOP CDM v5.4 — Domain-Routed Dynamic Tables</div>
+
+    <div class="domain-grid">
+      <div class="domain-card">
+        <div class="domain-label">Condition</div>
+        <div class="domain-table">CONDITION_OCCURRENCE</div>
+        <div class="domain-filter">domain = 'Condition'</div>
+      </div>
+      <div class="domain-card">
+        <div class="domain-label">Measurement</div>
+        <div class="domain-table">MEASUREMENT</div>
+        <div class="domain-filter">domain = 'Measurement'</div>
+      </div>
+      <div class="domain-card">
+        <div class="domain-label">Observation</div>
+        <div class="domain-table">OBSERVATION</div>
+        <div class="domain-filter">domain = 'Observation'</div>
+      </div>
+      <div class="domain-card">
+        <div class="domain-label">Drug</div>
+        <div class="domain-table">DRUG_EXPOSURE</div>
+        <div class="domain-filter">domain = 'Drug'</div>
+      </div>
+      <div class="domain-card">
+        <div class="domain-label">Procedure</div>
+        <div class="domain-table">PROCEDURE_OCCURRENCE</div>
+        <div class="domain-filter">domain = 'Procedure'</div>
+      </div>
+      <div class="domain-card">
+        <div class="domain-label">Device</div>
+        <div class="domain-table">DEVICE_EXPOSURE</div>
+        <div class="domain-filter">domain = 'Device'</div>
+      </div>
+      <div class="domain-card" style="border-color:rgba(34,197,94,0.2);">
+        <div class="domain-label">Person</div>
+        <div class="domain-table">PERSON</div>
+        <div class="domain-filter" style="color:var(--text-dim);">direct from Patient</div>
+      </div>
+      <div class="domain-card" style="border-color:rgba(34,197,94,0.2);">
+        <div class="domain-label">Visit</div>
+        <div class="domain-table">VISIT_OCCURRENCE</div>
+        <div class="domain-filter" style="color:var(--text-dim);">direct from Encounter</div>
+      </div>
+      <div class="domain-card" style="border-color:rgba(34,197,94,0.2);">
+        <div class="domain-label">Death</div>
+        <div class="domain-table">DEATH</div>
+        <div class="domain-filter" style="color:var(--text-dim);">Patient.deceased*</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ARROW DOWN -->
+  <div class="arrow-down">
+    <div class="arrow-char">▼</div>
+    <div class="arrow-label">unrouted resources</div>
+  </div>
+
+  <!-- TIER 4 -->
+  <div class="tier tier-4">
+    <span class="tier-label">Tier 4</span>
+    <div class="tier-title">Data Quality &amp; Catch-All Staging</div>
+
+    <div class="dq-grid">
+      <div class="dq-card">
+        <div class="node-name">DQ.unmapped_resources</div>
+        <div class="node-desc">Resources with no<br>registered domain mapping</div>
+      </div>
+      <div class="dq-card">
+        <div class="node-name">v_etl_row_counts</div>
+        <div class="node-desc">Row counts across<br>all pipeline layers</div>
+      </div>
+      <div class="dq-card">
+        <div class="node-name">v_concept_mapping_coverage</div>
+        <div class="node-desc">% mapped per<br>OMOP domain</div>
+      </div>
+      <div class="dq-card">
+        <div class="node-name">v_unmapped_codes</div>
+        <div class="node-desc">Codes missing<br>vocabulary mappings</div>
+      </div>
+      <div class="dq-card">
+        <div class="node-name">v_domain_routing_summary</div>
+        <div class="node-desc">How resources route<br>across domains</div>
+      </div>
+      <div class="dq-card">
+        <div class="node-name">v_resource_type_distribution</div>
+        <div class="node-desc">FHIR resource type<br>frequency counts</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXTENSIBILITY -->
+  <div class="ext-banner">
+    <div class="ext-icon">⚡</div>
+    <div>
+      <div class="ext-title">Extensibility — Zero Code Changes for New FHIR Resources</div>
+      <div class="ext-text">
+        If the OMOP vocabulary covers a new resource's codes, it <strong>auto-routes</strong> to the correct OMOP table via <code>domain_id</code>.<br>
+        If not, add one row: <code>INSERT INTO fhir_resource_default_domain VALUES ('NewType', 'SomeDomain')</code>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEGEND -->
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot blue"></div>Ingestion Layer</div>
+    <div class="legend-item"><div class="legend-dot purple"></div>Code Resolution</div>
+    <div class="legend-item"><div class="legend-dot green"></div>OMOP CDM Tables</div>
+    <div class="legend-item"><div class="legend-dot amber"></div>Vocabulary</div>
+    <div class="legend-item"><div class="legend-dot red"></div>Data Quality</div>
+  </div>
+
+</div>
+</body>
+</html>

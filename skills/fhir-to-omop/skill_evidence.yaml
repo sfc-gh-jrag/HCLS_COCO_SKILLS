@@ -1,0 +1,15 @@
+skill_name: "fhir-to-omop"
+skill_type: "customer-facing"
+promotion_stage: "draft"
+
+validation:
+  testers:
+    count: 0
+    names: []
+
+customer_impact:
+  customers:
+    count: 0
+    names: []
+
+evidence_links: []
